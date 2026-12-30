@@ -16,6 +16,37 @@ toggle.onclick=()=>{
 const root=new URL('./',location.href);
 const encoder=new TextEncoder();
 let session=null;
+const params=new URLSearchParams(location.hash.slice(1));
+const demo=params.get('demo')||'';
+const hint=$('hint'),hintText=$('hintText');
+if(/^[A-Za-z0-9_-]{43}$/.test(demo)&&crypto.subtle)hint.hidden=false;
+function closeHint(){
+ hintText.textContent='';
+ hintText.hidden=true;
+ hint.setAttribute('aria-expanded','false');
+ hint.setAttribute('aria-label','Show preview password');
+ hint.title='Show preview password';
+}
+hint.onclick=async()=>{
+ if(!hintText.hidden){closeHint();return}
+ hint.disabled=true;
+ try{
+  const raw=Uint8Array.from(atob(demo.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  const secret=new TextDecoder().decode(await decrypt(key,'preview-hint-v1',await bytes('hint.bin','no-cache')));
+  if(session)return;
+  const word=document.createElement('strong');
+  word.textContent=secret;
+  hintText.replaceChildren('Preview password: ',word);
+  hintText.hidden=false;
+  hint.setAttribute('aria-expanded','true');
+  hint.setAttribute('aria-label','Hide preview password');
+  hint.title='Hide preview password';
+  pass.value=secret;msg.textContent='';
+ }catch{msg.textContent='This preview link could not show the password. Check your link and try again.'}
+ finally{hint.disabled=false}
+};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeHint()});
 const unavailable='Unable to load the preview. Check your connection and try again.';
 async function bytes(file,cache='default'){
  for(let i=0;i<3;i++){
@@ -82,10 +113,10 @@ $('access').onsubmit=async e=>{
  msg.textContent='';
  enter.firstChild.textContent='Opening…';
  try{
-  session=await unlock();
+  session=await unlock();closeHint();
   pass.value='';
   await connect(session.id);
-  const page=location.hash==='#review'?session.manifest.review:session.manifest.home;
+  const page=(location.hash==='#review'||params.get('review')==='1')?session.manifest.review:session.manifest.home;
   const frame=document.createElement('iframe');
   frame.title='Website preview';
   frame.src=new URL('p/'+session.id+'/'+page,root);
