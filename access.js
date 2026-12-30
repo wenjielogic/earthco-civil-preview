@@ -62,7 +62,7 @@ function decrypt(key,name,data){
  return crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12),additionalData:encoder.encode(name)},key,data.slice(12));
 }
 async function unlock(){
- const data=await bytes('vault.bin','no-cache');
+ const data=await bytes('vault.bin?rev=1230','no-cache');
  if(data.length<64)throw Error(unavailable);
  const raw=await crypto.subtle.importKey('raw',encoder.encode(pass.value),'PBKDF2',false,['deriveKey']);
  const key=await crypto.subtle.deriveKey({name:'PBKDF2',iterations:650000,hash:'SHA-256',salt:data.slice(0,16)},raw,{name:'AES-GCM',length:256},false,['decrypt']);
@@ -116,7 +116,8 @@ $('access').onsubmit=async e=>{
   session=await unlock();closeHint();
   pass.value='';
   await connect(session.id);
-  const page=(location.hash==='#review'||params.get('review')==='1')?session.manifest.review:session.manifest.home;
+  const page=(location.hash==='#review'||params.get('review')==='1')?session.manifest.review:
+    params.get('view')==='voices' && session.manifest.voices ? session.manifest.voices : session.manifest.home;
   const frame=document.createElement('iframe');
   frame.title='Website preview';
   frame.src=new URL('p/'+session.id+'/'+page,root);
